@@ -47,7 +47,7 @@ def install_requirements():
 
 install_requirements()
 
-@app.route("/api/auth/login", methods=["POST"])
+@app.route("/tcp-api/auth/login", methods=["POST"])
 def login():
     data = request.json or {}
     email = data.get("email", "").strip()
@@ -67,7 +67,7 @@ def login():
 
     return jsonify({"success": False, "message": "Invalid email or password"}), 401
 
-@app.route("/api/auth/signup", methods=["POST"])
+@app.route("/tcp-api/auth/signup", methods=["POST"])
 def signup():
     data = request.json or {}
     email = data.get("email", "").strip()
@@ -92,7 +92,7 @@ def signup():
     save_db(db)
     return jsonify({"success": True, "message": "Account created successfully"})
 
-@app.route("/api/auth/me", methods=["GET"])
+@app.route("/tcp-api/auth/me", methods=["GET"])
 def me():
     token = request.headers.get("Authorization", "").replace("Bearer ", "")
     user = SESSIONS.get(token)
@@ -100,7 +100,7 @@ def me():
         return jsonify({"success": False, "message": "Not authenticated"}), 401
     return jsonify({"success": True, "user": user})
 
-@app.route("/api/admin/users", methods=["GET"])
+@app.route("/tcp-api/admin/users", methods=["GET"])
 def admin_users():
     token = request.headers.get("Authorization", "").replace("Bearer ", "")
     user = SESSIONS.get(token)
@@ -110,7 +110,7 @@ def admin_users():
     safe_users = [{"email": u["email"], "username": u["username"], "uid": u.get("uid", ""), "created_at": u.get("created_at", 0)} for u in db["users"]]
     return jsonify({"success": True, "users": safe_users})
 
-@app.route("/api/admin/delete-user", methods=["POST"])
+@app.route("/tcp-api/admin/delete-user", methods=["POST"])
 def admin_delete_user():
     token = request.headers.get("Authorization", "").replace("Bearer ", "")
     user = SESSIONS.get(token)
@@ -123,7 +123,7 @@ def admin_delete_user():
     save_db(db)
     return jsonify({"success": True, "message": "User deleted"})
 
-@app.route("/api/tcp/run", methods=["POST"])
+@app.route("/tcp-api/tcp/run", methods=["POST"])
 def run_tcp():
     token = request.headers.get("Authorization", "").replace("Bearer ", "")
     user = SESSIONS.get(token)
@@ -185,7 +185,7 @@ def run_tcp():
     except Exception as e:
         return jsonify({"success": False, "message": str(e)}), 500
 
-@app.route("/api/tcp/logs", methods=["GET"])
+@app.route("/tcp-api/tcp/logs", methods=["GET"])
 def get_logs():
     token = request.headers.get("Authorization", "").replace("Bearer ", "")
     user = SESSIONS.get(token)
@@ -206,7 +206,7 @@ def get_logs():
 
     return jsonify({"success": True, "logs": logs, "running": running, "uid": info.get("uid", "")})
 
-@app.route("/api/tcp/stop", methods=["POST"])
+@app.route("/tcp-api/tcp/stop", methods=["POST"])
 def stop_tcp():
     token = request.headers.get("Authorization", "").replace("Bearer ", "")
     user = SESSIONS.get(token)
@@ -229,7 +229,7 @@ def stop_tcp():
 
     return jsonify({"success": True, "message": "TCP stopped"})
 
-@app.route("/api/tcp/status", methods=["GET"])
+@app.route("/tcp-api/tcp/status", methods=["GET"])
 def tcp_status():
     token = request.headers.get("Authorization", "").replace("Bearer ", "")
     user = SESSIONS.get(token)

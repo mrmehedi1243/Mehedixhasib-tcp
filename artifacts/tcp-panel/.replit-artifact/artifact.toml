@@ -32,7 +32,7 @@ BASE_PATH = "/"
 
 [[services]]
 name = "flask-api"
-paths = [ "/api" ]
+paths = [ "/tcp-api" ]
 localPort = 5001
 
 [services.development]

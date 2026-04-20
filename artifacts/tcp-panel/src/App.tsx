@@ -29,7 +29,7 @@ function AuthGuard() {
       setLoading(false);
       return;
     }
-    fetch("/api/auth/me", {
+    fetch("/tcp-api/auth/me", {
       headers: { Authorization: `Bearer ${token}` },
     })
       .then((r) => r.json())

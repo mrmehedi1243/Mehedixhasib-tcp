@@ -25,7 +25,7 @@ export default function UserPanel({ user, setUser }: Props) {
 
   async function fetchStatus() {
     try {
-      const res = await fetch("/api/tcp/status", { headers: { Authorization: `Bearer ${token}` } });
+      const res = await fetch("/tcp-api/tcp/status", { headers: { Authorization: `Bearer ${token}` } });
       const data = await res.json();
       if (data.success) setRunning(data.running);
     } catch {}
@@ -33,7 +33,7 @@ export default function UserPanel({ user, setUser }: Props) {
 
   async function fetchLogs() {
     try {
-      const res = await fetch("/api/tcp/logs", { headers: { Authorization: `Bearer ${token}` } });
+      const res = await fetch("/tcp-api/tcp/logs", { headers: { Authorization: `Bearer ${token}` } });
       const data = await res.json();
       if (data.success) {
         setLogs(data.logs || []);
@@ -70,7 +70,7 @@ export default function UserPanel({ user, setUser }: Props) {
     setError("");
     setStatusMsg("Starting TCP...");
     try {
-      const res = await fetch("/api/tcp/run", {
+      const res = await fetch("/tcp-api/tcp/run", {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
         body: JSON.stringify({ uid, password }),
@@ -94,7 +94,7 @@ export default function UserPanel({ user, setUser }: Props) {
   async function stopTcp() {
     setStatusMsg("Stopping...");
     try {
-      const res = await fetch("/api/tcp/stop", {
+      const res = await fetch("/tcp-api/tcp/stop", {
         method: "POST",
         headers: { Authorization: `Bearer ${token}` },
       });

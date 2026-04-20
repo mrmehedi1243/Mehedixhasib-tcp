@@ -2487,13 +2487,13 @@ async def get_colorful_message(message_text, message_number):
     return f"[C][B][{color_palette[color_index]}]{message_text}"    
 
 def get_random_avatar1():
-	avatar_list = [
+        avatar_list = [
          '902050001', '902050002', '902050003', '902039016', '902050004', 
         '902047011', '902047010', '902049015', '902050006', '902049020','902000065','902000065','902000064','902000127','902000210', '902000178', '902000072', '902000067', '902000212', '902000206', '902000204', '902000064', '902000086','902000063','902000165','902000236','902000231', '902000191', '902000193','902000195', '902000338', '902033026','902000067', '902000093', '902000098'
     ]
-	random_avatar = random.choice(avatar_list)
-	return  random_avatar
-	
+        random_avatar = random.choice(avatar_list)
+        return  random_avatar
+        
 async def get_random_avatar():
     await asyncio.sleep(0)  # makes it async but instant
     avatar_list = [
@@ -3286,7 +3286,7 @@ def get_player_info(uid):
         return None, str(e)
 
         
-        		
+                        
 #ADDING-100-LIKES-IN-24H
 import requests
 
@@ -4430,7 +4430,7 @@ async def GeNeRaTeAccEss(uid , password):
         "client_id": "100067"}
     async with aiohttp.ClientSession() as session:
         async with session.post(url, headers=Hr, data=data) as response:
-            if response.status != 200: return "Failed to get access token"
+            if response.status != 200: return (None, None)
             data = await response.json()
             open_id = data.get("open_id")
             access_token = data.get("access_token")
@@ -10856,8 +10856,8 @@ async def TcPChaT(ip, port, AutHToKen, key, iv, LoGinDaTaUncRypTinG, ready_event
                             
             whisper_writer.close() ; await whisper_writer.wait_closed() ; whisper_writer = None
                     
-                    	
-                    	
+                        
+                        
         except Exception as e: print(f"ErroR {ip}:{port} - {e}") ; whisper_writer = None
         await asyncio.sleep(reconnect_delay)
 

@@ -1,0 +1,42 @@
+kind = "web"
+previewPath = "/"
+title = "HASIB CODEX & MEHEDI CODEX TCP Panel"
+version = "1.0.0"
+id = "artifacts/tcp-panel"
+router = "path"
+
+[[integratedSkills]]
+name = "react-vite"
+version = "1.0.0"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 25091
+
+[services.development]
+run = "pnpm --filter @workspace/tcp-panel run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/tcp-panel", "run", "build" ]
+publicDir = "artifacts/tcp-panel/dist/public"
+serve = "static"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "25091"
+BASE_PATH = "/"
+
+[[services]]
+name = "flask-api"
+paths = [ "/api" ]
+localPort = 5001
+
+[services.development]
+run = "/home/runner/workspace/.pythonlibs/bin/python3 /home/runner/workspace/artifacts/tcp-panel/tcp-backend/flask_server.py"
+
+[services.env]
+TCP_FLASK_PORT = "5001"

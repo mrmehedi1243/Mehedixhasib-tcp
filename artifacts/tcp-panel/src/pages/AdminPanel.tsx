@@ -69,7 +69,7 @@ export default function AdminPanel({ user, setUser }: Props) {
 
   useEffect(() => {
     if (running) {
-      pollRef.current = setInterval(fetchLogs, 1500);
+      pollRef.current = setInterval(fetchLogs, 800);
     } else {
       if (pollRef.current) clearInterval(pollRef.current);
     }

@@ -6,18 +6,21 @@ import threading
 import time
 import hashlib
 import secrets
-from flask import Flask, request, jsonify, session
+from flask import Flask, request, jsonify
 from flask_cors import CORS
 
 app = Flask(__name__)
 app.secret_key = os.environ.get("SESSION_SECRET", secrets.token_hex(32))
 CORS(app, supports_credentials=True, origins="*")
 
-DB_FILE = os.path.join(os.path.dirname(__file__), "users_db.json")
+SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
+DB_FILE = os.path.join(SCRIPT_DIR, "users_db.json")
 SESSIONS = {}
 
 ADMIN_EMAIL = "admin123@gmail.com"
 ADMIN_PASS = "8gcmic44"
+
+PYTHON_BIN = sys.executable
 
 def load_db():
     if os.path.exists(DB_FILE):
@@ -32,20 +35,43 @@ def save_db(data):
 def hash_password(pw):
     return hashlib.sha256(pw.encode()).hexdigest()
 
+def install_requirements():
+    req_path = os.path.join(SCRIPT_DIR, "requirements.txt")
+    if not os.path.exists(req_path):
+        return
+    print("[Flask] Installing requirements.txt ...", flush=True)
+    try:
+        result = subprocess.run(
+            [PYTHON_BIN, "-m", "pip", "install", "-r", req_path, "-q", "--disable-pip-version-check"],
+            capture_output=True, text=True, timeout=180, cwd=SCRIPT_DIR
+        )
+        if result.returncode == 0:
+            print("[Flask] Requirements installed.", flush=True)
+        else:
+            print(f"[Flask] pip install warning: {result.stderr[:200]}", flush=True)
+    except Exception as e:
+        print(f"[Flask] Could not install requirements: {e}", flush=True)
+
+install_requirements()
+
 running_processes = {}
 
-def install_requirements():
-    req_path = os.path.join(os.path.dirname(__file__), "requirements.txt")
-    if os.path.exists(req_path):
+def stream_output(proc, output_list, lock):
+    try:
+        for line in iter(proc.stdout.readline, ""):
+            stripped = line.rstrip("\n\r")
+            with lock:
+                output_list.append(stripped)
+    except Exception:
+        pass
+    finally:
         try:
-            subprocess.run(
-                [sys.executable, "-m", "pip", "install", "-r", req_path, "-q"],
-                capture_output=True, timeout=120
-            )
+            proc.stdout.close()
         except Exception:
             pass
 
-install_requirements()
+def get_token():
+    return request.headers.get("Authorization", "").replace("Bearer ", "").strip()
 
 @app.route("/tcp-api/auth/login", methods=["POST"])
 def login():
@@ -94,7 +120,7 @@ def signup():
 
 @app.route("/tcp-api/auth/me", methods=["GET"])
 def me():
-    token = request.headers.get("Authorization", "").replace("Bearer ", "")
+    token = get_token()
     user = SESSIONS.get(token)
     if not user:
         return jsonify({"success": False, "message": "Not authenticated"}), 401
@@ -102,17 +128,20 @@ def me():
 
 @app.route("/tcp-api/admin/users", methods=["GET"])
 def admin_users():
-    token = request.headers.get("Authorization", "").replace("Bearer ", "")
+    token = get_token()
     user = SESSIONS.get(token)
     if not user or user.get("role") != "admin":
         return jsonify({"success": False, "message": "Unauthorized"}), 403
     db = load_db()
-    safe_users = [{"email": u["email"], "username": u["username"], "uid": u.get("uid", ""), "created_at": u.get("created_at", 0)} for u in db["users"]]
+    safe_users = [
+        {"email": u["email"], "username": u["username"], "uid": u.get("uid", ""), "created_at": u.get("created_at", 0)}
+        for u in db["users"]
+    ]
     return jsonify({"success": True, "users": safe_users})
 
 @app.route("/tcp-api/admin/delete-user", methods=["POST"])
 def admin_delete_user():
-    token = request.headers.get("Authorization", "").replace("Bearer ", "")
+    token = get_token()
     user = SESSIONS.get(token)
     if not user or user.get("role") != "admin":
         return jsonify({"success": False, "message": "Unauthorized"}), 403
@@ -125,7 +154,7 @@ def admin_delete_user():
 
 @app.route("/tcp-api/tcp/run", methods=["POST"])
 def run_tcp():
-    token = request.headers.get("Authorization", "").replace("Bearer ", "")
+    token = get_token()
     user = SESSIONS.get(token)
     if not user:
         return jsonify({"success": False, "message": "Not authenticated"}), 401
@@ -139,55 +168,67 @@ def run_tcp():
 
     session_id = token[:16]
 
-    if session_id in running_processes:
-        proc = running_processes[session_id].get("process")
+    # Stop any existing process for this session
+    existing = running_processes.get(session_id)
+    if existing:
+        proc = existing.get("process")
         if proc and proc.poll() is None:
-            return jsonify({"success": False, "message": "TCP already running. Stop it first."}), 409
+            try:
+                proc.terminate()
+                proc.wait(timeout=3)
+            except Exception:
+                try:
+                    proc.kill()
+                except Exception:
+                    pass
 
-    bot_txt_path = os.path.join(os.path.dirname(__file__), "bot.txt")
+    # Write bot.txt with user credentials
+    bot_txt_path = os.path.join(SCRIPT_DIR, "bot.txt")
     with open(bot_txt_path, "w") as f:
         f.write(f"uid={uid}\npassword={password}\n")
 
-    main_py = os.path.join(os.path.dirname(__file__), "main.py")
-    
-    output_lines = []
-    output_lock = threading.Lock()
+    main_py = os.path.join(SCRIPT_DIR, "main.py")
 
-    def read_output(stream, prefix=""):
-        for line in iter(stream.readline, ""):
-            with output_lock:
-                output_lines.append(line.rstrip())
-        stream.close()
+    output_list = []
+    lock = threading.Lock()
+
+    # Environment with unbuffered Python output
+    env = os.environ.copy()
+    env["PYTHONUNBUFFERED"] = "1"
+    env["PYTHONDONTWRITEBYTECODE"] = "1"
 
     try:
         proc = subprocess.Popen(
-            [sys.executable, main_py],
+            [PYTHON_BIN, "-u", main_py],
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,
             stdin=subprocess.DEVNULL,
             text=True,
             bufsize=1,
-            cwd=os.path.dirname(__file__)
+            env=env,
+            cwd=SCRIPT_DIR
         )
 
-        t = threading.Thread(target=read_output, args=(proc.stdout,), daemon=True)
+        t = threading.Thread(target=stream_output, args=(proc, output_list, lock), daemon=True)
         t.start()
 
         running_processes[session_id] = {
             "process": proc,
-            "output": output_lines,
-            "lock": output_lock,
+            "output": output_list,
+            "lock": lock,
             "uid": uid,
-            "started": time.time()
+            "started": time.time(),
+            "thread": t
         }
 
         return jsonify({"success": True, "session_id": session_id, "message": "TCP started"})
+
     except Exception as e:
         return jsonify({"success": False, "message": str(e)}), 500
 
 @app.route("/tcp-api/tcp/logs", methods=["GET"])
 def get_logs():
-    token = request.headers.get("Authorization", "").replace("Bearer ", "")
+    token = get_token()
     user = SESSIONS.get(token)
     if not user:
         return jsonify({"success": False, "message": "Not authenticated"}), 401
@@ -208,7 +249,7 @@ def get_logs():
 
 @app.route("/tcp-api/tcp/stop", methods=["POST"])
 def stop_tcp():
-    token = request.headers.get("Authorization", "").replace("Bearer ", "")
+    token = get_token()
     user = SESSIONS.get(token)
     if not user:
         return jsonify({"success": False, "message": "Not authenticated"}), 401
@@ -227,11 +268,14 @@ def stop_tcp():
         except subprocess.TimeoutExpired:
             proc.kill()
 
+    with info["lock"]:
+        info["output"].append("[SYSTEM] TCP process stopped by user.")
+
     return jsonify({"success": True, "message": "TCP stopped"})
 
 @app.route("/tcp-api/tcp/status", methods=["GET"])
 def tcp_status():
-    token = request.headers.get("Authorization", "").replace("Bearer ", "")
+    token = get_token()
     user = SESSIONS.get(token)
     if not user:
         return jsonify({"success": False}), 401
@@ -245,4 +289,5 @@ def tcp_status():
 
 if __name__ == "__main__":
     port = int(os.environ.get("TCP_FLASK_PORT", 5001))
-    app.run(host="0.0.0.0", port=port, debug=False)
+    print(f"[Flask] Starting on port {port}", flush=True)
+    app.run(host="0.0.0.0", port=port, debug=False, threaded=True)

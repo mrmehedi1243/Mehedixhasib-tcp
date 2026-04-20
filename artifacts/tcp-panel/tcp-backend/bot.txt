@@ -1,2 +1,2 @@
-uid={uid}
-password={password}
+uid=4712995836
+password=MEHEDI_X_AURAMGTNWBCAP

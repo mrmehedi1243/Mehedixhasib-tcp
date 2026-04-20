@@ -49,7 +49,7 @@ export default function UserPanel({ user, setUser }: Props) {
 
   useEffect(() => {
     if (running) {
-      pollRef.current = setInterval(fetchLogs, 1500);
+      pollRef.current = setInterval(fetchLogs, 800);
     } else {
       if (pollRef.current) clearInterval(pollRef.current);
     }
@@ -80,7 +80,7 @@ export default function UserPanel({ user, setUser }: Props) {
         setRunning(true);
         setStatusMsg("TCP Running!");
         setLogs([]);
-        pollRef.current = setInterval(fetchLogs, 1500);
+        pollRef.current = setInterval(fetchLogs, 800);
       } else {
         setError(data.message || "Failed to start TCP");
         setStatusMsg("");
